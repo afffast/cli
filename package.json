@@ -1,0 +1,63 @@
+{
+  "name": "@afffast/cli",
+  "version": "0.1.1",
+  "description": "The command-line tool for the AffFast API: conversions, clicks, programs, links, stats and each other API operation from your shell.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://docs.afffast.com/docs/cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/afffast/cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/afffast/cli/issues"
+  },
+  "author": {
+    "name": "AffFast",
+    "email": "support@afffast.com"
+  },
+  "keywords": [
+    "afffast",
+    "cli",
+    "affiliate",
+    "affiliate-marketing",
+    "affiliate-networks",
+    "api",
+    "ai-agents"
+  ],
+  "bin": {
+    "afffast": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "gen": "tsx scripts/generate.ts",
+    "build": "rm -rf dist && tsx scripts/generate.ts && tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+    "typecheck": "tsx scripts/generate.ts && tsc -p tsconfig.json",
+    "lint": "tsx scripts/generate.ts && eslint .",
+    "test": "tsx scripts/generate.ts && vitest run",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "tsx": "4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^5.1.0",
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
