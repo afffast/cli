@@ -1,0 +1,48 @@
+# Publish @afffast/cli to npm when a tag v<version> is pushed.
+#
+# Auth: npm trusted publishing (OIDC). It needs no token. The package settings on npmjs.com have the trusted
+# publisher: GitHub Actions, organization afffast, repository cli, workflow file publish.yml.
+# npm adds a provenance statement, so the npm page links each version to the commit and the run that built it.
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Needed for the OIDC token: trusted publishing and the provenance statement.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # npm 11.5 or later is needed for trusted publishing. Node 24 has it.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          # Never use a cache in a release build.
+          package-manager-cache: false
+
+      - name: Check that the tag is the version of package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "The tag ${GITHUB_REF_NAME} is not v${version}." >&2
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+      # prepublishOnly builds and tests the package again before the upload.
+      - name: Publish
+        run: npm publish --provenance --access public
