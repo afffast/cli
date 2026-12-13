@@ -3,6 +3,7 @@
 # Auth: npm trusted publishing (OIDC). It needs no token. The package settings on npmjs.com have the trusted
 # publisher: GitHub Actions, organization afffast, repository cli, workflow file publish.yml.
 # npm adds a provenance statement, so the npm page links each version to the commit and the run that built it.
+# After the publish, the job makes a GitHub release for the tag, with notes from the commits and a link to npm.
 name: Publish
 
 on:
@@ -17,7 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: read
+      # Write is needed for the GitHub release after the publish.
+      contents: write
       # Needed for the OIDC token: trusted publishing and the provenance statement.
       id-token: write
     steps:
@@ -46,3 +48,16 @@ jobs:
       # prepublishOnly builds and tests the package again before the upload.
       - name: Publish
         run: npm publish --provenance --access public
+
+      # A rerun of the job finds the release and leaves it as it is.
+      - name: Make the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "The release ${GITHUB_REF_NAME} exists."
+            exit 0
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "${GITHUB_REF_NAME}" --verify-tag --generate-notes --title "${GITHUB_REF_NAME}" \
+            --notes "Install: \`npx @afffast/cli@${version}\`. npm: https://www.npmjs.com/package/@afffast/cli/v/${version}"

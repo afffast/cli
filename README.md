@@ -1,3 +1,12 @@
+<p align="center">
+  <a href="https://afffast.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://www.afffast.com/brand/afffast-logo-dark.svg">
+      <img src="https://www.afffast.com/brand/afffast-logo.svg" alt="AffFast" width="260" height="60">
+    </picture>
+  </a>
+</p>
+
 # AffFast CLI
 
 The command-line tool for the [AffFast](https://afffast.com) API. It has one command for each API operation: conversions, clicks, programs, payouts, links, stats, webhooks and more. The answer is JSON, so you can use it in scripts, in CI and from AI agents.

@@ -51098,7 +51098,12 @@ components:
           enum:
             - read
             - write
-          description: "`read` or `write`."
+          description: "`read` or `write`. With `scopes`, the scopes decide what the app can do, and `access` is the highest level that the user chose: `read` does not go with a `full` or a `write` scope."
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiKeyScope"
+          description: "The scopes of the grant: the names of the API key scopes. Leave it out, or send an empty list, to use `access` (`read` is `read_only`, and `write` is `full`). The user cannot give a scope that the own role does not have: the app is limited by the role and the scopes both."
         kind:
           type: string
           enum:
@@ -59663,7 +59668,7 @@ components:
           type: array
           items:
             type: string
-          description: The scopes of the caller, for example `full`, or `read_only`.
+          description: The scopes of the caller, for example `full`, or `read_only`. For an OAuth app, these are the scopes of its grant.
       description: "The caller of the request: the workspace, the organization, how the caller signed in, the user and the scopes. An app calls it to test a connection and to show the name of the workspace."
     MeAuth:
       type: object
@@ -61284,6 +61289,7 @@ components:
         - user
         - kind
         - access
+        - scopes
         - requests_30d
         - last_used_at
         - revoked_at
@@ -61316,6 +61322,11 @@ components:
             - read
             - write
           description: "`read`: the app can only read. `write`: the app can read and write, with the scopes of the role of the user in the workspace."
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiKeyScope"
+          description: "The scopes of the grant. The names are the API key scopes, for example `conversions:read` or `links:write`. A `write` scope includes its `read` scope. The app can do an action only when the role of the user and these scopes both allow it. An empty list means that the grant uses `access`: `read` is `read_only`, and `write` is `full`."
         requests_30d:
           type: integer
           description: The number of API requests that the app made with this grant in the last 30 days. The request logs keep the requests of the plan time only, so the number can be lower on a small plan.
