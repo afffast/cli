@@ -5952,7 +5952,7 @@ paths:
         - name: sort
           in: query
           required: false
-          description: The order of the list. `-sold_at` (the default) shows the newest sale first. `sold_at` shows the oldest sale first. `-created` and `created` use the order in which the API made the conversions. A conversion that a backfill adds late comes late in this order. The cursors `starting_after` and `ending_before` stay conversion IDs for each order. Conversions with the same sale time keep a stable order.
+          description: The order of the list. `-sold_at` (the default) shows the newest sale first. `sold_at` shows the oldest sale first. `-created` and `created` use the order in which the API made the conversions. A conversion that a backfill adds late comes late in this order. `status`, `commission`, `order_amount` and `order_id` sort by that field. `commission` and `order_amount` sort by the stored amount in the source currency, not by the amount in the workspace currency. A conversion with no `order_id` sorts as an empty text. The cursors `starting_after` and `ending_before` stay conversion IDs for each order. Conversions with the same sort value keep a stable order.
           schema:
             type: string
             enum:
@@ -5960,6 +5960,14 @@ paths:
               - sold_at
               - -created
               - created
+              - -status
+              - status
+              - -commission
+              - commission
+              - -order_amount
+              - order_amount
+              - -order_id
+              - order_id
         - name: q
           in: query
           required: false
@@ -10454,7 +10462,7 @@ paths:
     get:
       operationId: listDirectBalanceTransactions
       summary: List the lines of the direct balance
-      description: Returns the lines of the ledger of the balance, newest first. Filter by `type` or `order`. Repeat `type` to ask for more than one value. It needs the scope `direct_programs:read`.
+      description: Returns the lines of the ledger of the balance, newest first. Filter by `type` or `order`. Repeat `type` to ask for more than one value. Use `expand[]=order` to get the order of each line. It needs the scope `direct_programs:read`.
       parameters:
         - name: limit
           in: query
@@ -10481,6 +10489,17 @@ paths:
             type: string
             minLength: 1
             maxLength: 100
+        - name: expand[]
+          in: query
+          required: false
+          description: Fields to expand. Use dot paths, for example `program` or `data.click`. The maximum depth is 3. Each expanded field needs the read scope of its resource, for example `clicks:read` for `click`. Without it the API returns 403 `scope_insufficient`.
+          schema:
+            anyOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+            x-go-type: "[]string"
         - name: type
           in: query
           required: false
@@ -38631,7 +38650,7 @@ paths:
     get:
       operationId: getStats
       summary: Get conversion stats
-      description: "Returns the number of conversions, the order amount and the commission, with the split by status (`pending`, `approved`, `rejected`, `paid` and `unknown`). Use `group_by` to get rows. Use 2 values at most, for example `group_by=day,network`. `date[gte]` and `date[lte]` are required. The range is 2 years at most. `date_field` chooses the time field. Use `connection`, `network`, `program`, `merchant`, `site`, `tag`, `status`, `country`, `device` and `agent` to filter. Days, weeks and months use `timezone`. The default is the time zone of the workspace. The amounts are in `currency`. The default is the currency of the workspace. The API converts the amount of each conversion with the ECB rate of its sale day (the last earlier day when the ECB has no rate on that day), also for the currency of the workspace, and adds the converted amounts. It rounds one time, for each row and for the totals. So a sum can differ by a few cent from the sum of the rounded amounts that `GET /v1/conversions` shows for each conversion. `group_by=page`, `group_by=link` and `group_by=subid` show the revenue of each page, each link code and each SubID. A conversion gets its page and its SubIDs from its click (the key is the `click_id`). A conversion that has no click is in the group `unattributed`, so the totals stay equal to the totals of `group_by=network`. A conversion whose click has no page, or no SubID in the chosen slot, is in the group with the key `null`. The page is the referring page that the redirector saved for the click. The redirector normalizes it when it saves the click: it removes the fragment, the slash at the end of the path and all query parameters except `utm_*` (the names in lower case, sorted). So clicks from the same article have one page value, also when the referrer has other query parameters. `group_by=utm_source`, `group_by=utm_medium` and `group_by=utm_campaign` show the revenue of each UTM value. A conversion gets its UTM values from its click, in the same way. The filters `utm_source`, `utm_medium` and `utm_campaign` return only conversions whose click has this value. These groups also return `clicks`: the number of human clicks of the group (bots are not counted). It uses the time of the click and the range of `date[gte]` and `date[lte]`, and the filters `connection`, `network`, `program`, `merchant`, `tag`, `country` and `device`. A click without a page, without a SubID in the chosen slot, or without the UTM parameter, is not counted. We keep the raw clicks for the retention of your plan for raw clicks (13 months on Starter, 3 years on Pro, 5 years on Business, or less if the owner chose a shorter retention time). The clicks of `group_by=page` with the groups `day`, `week`, `month`, `program` and `merchant`, and without the filters `connection`, `network`, `country` and `device`, come from a daily rollup that we keep longer. All other clicks count only the clicks that the retention of your plan keeps. `include_network_clicks=true` adds `network_clicks`: the click counts that the networks report. They come from the sync, in buckets of a day or an hour (UTC). A day bucket counts for the UTC day, also when `timezone` is another zone. A bucket is in the range when its start is in the range. `date_field` does not change this. A network that sends no click counts has 0. `clicks` is not in the response when the request has `group_by=status` or `group_by=site`, or the filter `site`, because clicks have no network account. Clicks have no status, so the filter `status` does not change the clicks: a group has the same clicks with and without it, and only the conversions follow the filter. `group_by=connection` shows each connection (the key is the connection ID, `conn_...`; `names` has its label). A network can have more than one connection, so `group_by=connection` can have more rows than `group_by=network`. `group_by=network` and the filter `network` stay as they are. `include_network_clicks=true` works with `group_by=connection`. This is not a paginated list. The response is one `stats` object with a `rows` array, and a request has a limit of rows. Narrow the date range or the grouping when a request has too many rows. The stats come from a copy of the conversions in ClickHouse. A change shows within 1 second normally. After a failure of the copy, it shows after the next hourly repair run (see the docs). Send `Accept: text/csv` to get the rows as a CSV file (RFC 4180, UTF-8, CRLF). Use `bom=true` to start the file with a UTF-8 byte order mark. The file has one line for each row. The first columns are the `group_by` names. Then come `currency`, `conversions`, `order_amount` and `commission`, and 3 columns for each status: `pending_conversions`, `pending_order_amount` and `pending_commission`, and the same for `approved`, `rejected`, `paid` and `unknown`. Without `group_by`, the file has one line with the totals. Errors are always JSON. `compare=previous_period` (or `compare_from` and `compare_to`) adds `comparison` with the totals, the rows and the change in percent of the other period. The API runs the same request for both periods, so all filters and the grouping apply to both. A CSV file has only the current period. `group_by=referrer_domain`, `browser`, `os` and `agent` work like `page`: a conversion gets the value from its click, a conversion without a click is in the group `unattributed`, and a click without the value gives the key `null`. They return `clicks`: all human clicks of the group, also the clicks that have no value (key `null`), so the total of `clicks` is the same as `totals.clicks` of `GET /v1/stats/clicks` for the same range and filters. `referrer_domain` is the host of the referrer of the click, in lower case and without `www.`. `group_by=hour` and `group_by=weekday` split the conversions by the hour (`0` to `23`) or the day of the week (`1` is Monday, `7` is Sunday) of the time field `date_field` (the sale time by default), in `timezone`. They do not use the time of the click. When a request with a click group also has `hour` or `weekday`, the `clicks` use the hour or the weekday of the time of the click. A row or a total with `clicks` also has `cr`, `epc`, `cr_interval`, `epc_interval` and `low_sample` (see `cr_interval`). The clicks of the new groups come from the raw clicks, and we keep them for the retention of your plan. It needs the scope `stats:read`."
+      description: "Returns the number of conversions, the order amount and the commission, with the split by status (`pending`, `approved`, `rejected`, `paid` and `unknown`). Use `group_by` to get rows. Use 2 values at most, for example `group_by=day,network`. `date[gte]` and `date[lte]` are required. The range is 2 years at most. `date_field` chooses the time field. Use `connection`, `network`, `program`, `merchant`, `site`, `tag`, `status`, `country`, `device` and `agent` to filter. Days, weeks and months use `timezone`. The default is the time zone of the workspace. The amounts are in `currency`. The default is the currency of the workspace. The API converts the amount of each conversion with the ECB rate of its sale day (the last earlier day when the ECB has no rate on that day), also for the currency of the workspace, and adds the converted amounts. It rounds one time, for each row and for the totals. So a sum can differ by a few cent from the sum of the rounded amounts that `GET /v1/conversions` shows for each conversion. `group_by=page`, `group_by=link` and `group_by=subid` show the revenue of each page, each link code and each SubID. A conversion gets its page and its SubIDs from its click (the key is the `click_id`). A conversion that has no click is in the group `unattributed`, so the totals stay equal to the totals of `group_by=network`. A conversion whose click has no page, or no SubID in the chosen slot, is in the group with the key `null`. The page is the referring page that the redirector saved for the click. The redirector normalizes it when it saves the click: it removes the fragment, the slash at the end of the path and all query parameters except `utm_*` (the names in lower case, sorted). So clicks from the same article have one page value, also when the referrer has other query parameters. `group_by=utm_source`, `group_by=utm_medium` and `group_by=utm_campaign` show the revenue of each UTM value. A conversion gets its UTM values from its click, in the same way. The filters `utm_source`, `utm_medium` and `utm_campaign` return only conversions whose click has this value. These groups also return `clicks`: the number of human clicks of the group (bots are not counted). It uses the time of the click and the range of `date[gte]` and `date[lte]`, and the filters `connection`, `network`, `program`, `merchant`, `tag`, `country` and `device`. A click without a page, without a SubID in the chosen slot, or without the UTM parameter, is not counted. We keep the raw clicks for the retention of your plan for raw clicks (13 months on Starter, 3 years on Pro, 5 years on Business, or less if the owner chose a shorter retention time). The clicks of `group_by=page` with the groups `day`, `week`, `month`, `program` and `merchant`, and without the filters `connection`, `network`, `country` and `device`, come from a daily rollup that we keep longer. All other clicks count only the clicks that the retention of your plan keeps. `include_network_clicks=true` adds `network_clicks`: the click counts that the networks report. They come from the sync, in buckets of a day or an hour (UTC). A day bucket counts for the UTC day, also when `timezone` is another zone. A bucket is in the range when its start is in the range. `date_field` does not change this. A network that sends no click counts has 0. `clicks` is not in the response when the request has `group_by=status` or `group_by=site`, or the filter `site`, because clicks have no network account. Clicks have no status, so the filter `status` does not change the clicks: a group has the same clicks with and without it, and only the conversions follow the filter. `group_by=connection` shows each connection (the key is the connection ID, `conn_...`; `names` has its label). A network can have more than one connection, so `group_by=connection` can have more rows than `group_by=network`. `group_by=network` and the filter `network` stay as they are. `include_network_clicks=true` works with `group_by=connection`. This is not a paginated list. The response is one `stats` object with a `rows` array, and a request has a limit of rows. Narrow the date range or the grouping when a request has too many rows. The stats come from a copy of the conversions in ClickHouse. A change shows within 1 second normally. After a failure of the copy, it shows after the next hourly repair run (see the docs). Send `Accept: text/csv` to get the rows as a CSV file (RFC 4180, UTF-8, CRLF). Use `bom=true` to start the file with a UTF-8 byte order mark. The file has one line for each row. The first columns are the `group_by` names. Then come `currency`, `conversions`, `order_amount` and `commission`, and 3 columns for each status: `pending_conversions`, `pending_order_amount` and `pending_commission`, and the same for `approved`, `rejected`, `paid` and `unknown`. Each row and `totals` have `counted`: the same `conversions`, `order_amount` and `commission` as a request with `status=pending,approved,paid,unknown` gives, without rejected conversions, so one request has the split by status and the revenue that counts. Without `group_by`, the file has one line with the totals. Errors are always JSON. `compare=previous_period` (or `compare_from` and `compare_to`) adds `comparison` with the totals, the rows and the change in percent of the other period. The API runs the same request for both periods, so all filters and the grouping apply to both. A CSV file has only the current period. `group_by=referrer_domain`, `browser`, `os` and `agent` work like `page`: a conversion gets the value from its click, a conversion without a click is in the group `unattributed`, and a click without the value gives the key `null`. They return `clicks`: all human clicks of the group, also the clicks that have no value (key `null`), so the total of `clicks` is the same as `totals.clicks` of `GET /v1/stats/clicks` for the same range and filters. `referrer_domain` is the host of the referrer of the click, in lower case and without `www.`. `group_by=hour` and `group_by=weekday` split the conversions by the hour (`0` to `23`) or the day of the week (`1` is Monday, `7` is Sunday) of the time field `date_field` (the sale time by default), in `timezone`. They do not use the time of the click. When a request with a click group also has `hour` or `weekday`, the `clicks` use the hour or the weekday of the time of the click. A row or a total with `clicks` also has `cr`, `epc`, `cr_interval`, `epc_interval` and `low_sample` (see `cr_interval`). The clicks of the new groups come from the raw clicks, and we keep them for the retention of your plan. It needs the scope `stats:read`."
       parameters:
         - name: group_by
           in: query
@@ -49975,6 +49994,7 @@ components:
         status:
           $ref: "#/components/schemas/ConversionStatus"
         status_reason:
+          description: "The reason of the current status, or `null`. The value belongs to the current status: it is not only a reason of a rejection, and it can change while the status stays the same. A network sends its own reasons. An AffFast conversion has fixed codes: `waiting_for_funding` for a `pending` conversion whose order waits for the money of the merchant (the reason goes back to `null` when the merchant adds money), and the reasons of the merchant for a `rejected` conversion, for example `returned`."
           type:
             - string
             - "null"
@@ -53110,11 +53130,13 @@ components:
           format: int64
           description: The change of the reserved balance, in EUR minor units.
         order:
-          description: The ID of the order of the line. It is `null` for a line that has no order, for example a top-up.
-          type:
-            - string
-            - "null"
-          pattern: ^dpo_[0-9A-Za-z]{22}$
+          anyOf:
+            - type: string
+              pattern: ^dpo_[0-9A-Za-z]{22}$
+            - type: object
+              additionalProperties: {}
+            - type: "null"
+          description: The ID of the order of the line. It is `null` for a line that has no order, for example a top-up. Use `expand[]=order` to get the object.
         stripe_ref:
           description: The ID of the Stripe object of the line. It is `null` when the line has none.
           type:
@@ -64399,6 +64421,7 @@ components:
         - conversions
         - order_amount
         - commission
+        - counted
         - by_status
       properties:
         keys:
@@ -64446,6 +64469,9 @@ components:
         network_clicks:
           type: integer
           description: The number of clicks that the networks counted (not our own clicks). It is there only when the request has `include_network_clicks=true`. The networks send click counts for each day or each hour, and the sync stores them. The count of a group is the sum of the buckets that start in the range of `date[gte]` and `date[lte]`. A group can have network clicks and no conversions. See the description of the operation.
+        counted:
+          $ref: "#/components/schemas/StatsAmounts"
+          description: "The conversions that count as revenue: the statuses `pending`, `approved`, `paid` and `unknown`. Rejected conversions are not in it. The API adds the precise sums of these 4 statuses and rounds one time, so `counted` is the same as `conversions`, `order_amount` and `commission` of a request with `status=pending,approved,paid,unknown`. Do not add the amounts of `by_status`: each of them is rounded, so the sum can differ in the 4th decimal."
         by_status:
           $ref: "#/components/schemas/StatsByStatus"
     StatsTotals:
@@ -64454,6 +64480,7 @@ components:
         - conversions
         - order_amount
         - commission
+        - counted
         - by_status
       properties:
         conversions:
@@ -64487,6 +64514,9 @@ components:
         network_clicks:
           type: integer
           description: The number of clicks that the networks counted (not our own clicks). It is there only when the request has `include_network_clicks=true`. The networks send click counts for each day or each hour, and the sync stores them. The count of a group is the sum of the buckets that start in the range of `date[gte]` and `date[lte]`. A group can have network clicks and no conversions. See the description of the operation.
+        counted:
+          $ref: "#/components/schemas/StatsAmounts"
+          description: "The conversions that count as revenue: the statuses `pending`, `approved`, `paid` and `unknown`. Rejected conversions are not in it. The API adds the precise sums of these 4 statuses and rounds one time, so `counted` is the same as `conversions`, `order_amount` and `commission` of a request with `status=pending,approved,paid,unknown`. Do not add the amounts of `by_status`: each of them is rounded, so the sum can differ in the 4th decimal."
         by_status:
           $ref: "#/components/schemas/StatsByStatus"
     SyncConnection:
